@@ -27,15 +27,26 @@
       {
         "id": "funcionario",
         "titulo": "Dados do funcionário",
-        "colunas": 1,
+        "descricao": "Nome e cargo atual são obrigatórios. Em seguida, marque apenas as movimentações que se aplicam.",
+        "colunas": 2,
         "campos": [
           {
             "id": "nomeFuncionario",
             "tipo": "lookup",
             "label": "Nome completo do funcionário",
             "obrigatorio": true,
+            "largura": "half",
             "catalogo": "funcionarios",
             "placeholder": "Ex.: Maria Aparecida de Souza"
+          },
+          {
+            "id": "cargoAtual",
+            "tipo": "lookup",
+            "label": "Cargo atual",
+            "obrigatorio": true,
+            "largura": "half",
+            "catalogo": "cargos",
+            "placeholder": "Ex.: Assistente Administrativo"
           }
         ]
       },
@@ -48,20 +59,17 @@
           {
             "id": "alteracaoCargo",
             "tipo": "simNao",
-            "label": "Alteração de cargo?",
-            "obrigatorio": true
+            "label": "Alteração de cargo?"
           },
           {
             "id": "alteracaoSalarial",
             "tipo": "simNao",
-            "label": "Alteração salarial?",
-            "obrigatorio": true
+            "label": "Alteração salarial?"
           },
           {
             "id": "transferencia",
             "tipo": "simNao",
-            "label": "Transferência de unidade/departamento/setor?",
-            "obrigatorio": true
+            "label": "Transferência de unidade/departamento/setor?"
           }
         ]
       },
@@ -171,8 +179,21 @@
             "id": "competencia",
             "tipo": "mes",
             "label": "Competência de vigência",
-            "obrigatorio": true,
-            "dica": "Na competência informada, o funcionário receberá os valores atualizados a partir do 5º dia útil do mês subsequente."
+            "dica": "Na competência informada, o funcionário receberá os valores atualizados a partir do 5º dia útil do mês subsequente.",
+            "visivelQuando": {
+              "alguma": [
+                { "campo": "alteracaoCargo", "operador": "igual", "valor": true },
+                { "campo": "alteracaoSalarial", "operador": "igual", "valor": true },
+                { "campo": "transferencia", "operador": "igual", "valor": true }
+              ]
+            },
+            "obrigatorioQuando": {
+              "alguma": [
+                { "campo": "alteracaoCargo", "operador": "igual", "valor": true },
+                { "campo": "alteracaoSalarial", "operador": "igual", "valor": true },
+                { "campo": "transferencia", "operador": "igual", "valor": true }
+              ]
+            }
           }
         ]
       },
