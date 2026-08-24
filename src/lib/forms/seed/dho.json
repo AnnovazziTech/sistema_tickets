@@ -27,7 +27,7 @@
       {
         "id": "funcionario",
         "titulo": "Dados do funcionário",
-        "descricao": "Nome e cargo atual são obrigatórios. Em seguida, marque apenas as movimentações que se aplicam.",
+        "descricao": "Nome e obra são obrigatórios. Em seguida, marque apenas as movimentações que se aplicam.",
         "colunas": 2,
         "campos": [
           {
@@ -40,13 +40,13 @@
             "placeholder": "Ex.: Maria Aparecida de Souza"
           },
           {
-            "id": "cargoAtual",
-            "tipo": "lookup",
-            "label": "Cargo atual",
+            "id": "obra",
+            "tipo": "select",
+            "label": "Obra",
             "obrigatorio": true,
             "largura": "half",
-            "catalogo": "cargos",
-            "placeholder": "Ex.: Assistente Administrativo"
+            "catalogo": "unidades",
+            "placeholder": "Selecione a obra / unidade"
           }
         ]
       },
