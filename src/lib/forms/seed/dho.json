@@ -27,40 +27,82 @@
       {
         "id": "funcionario",
         "titulo": "Dados do funcionário",
-        "colunas": 2,
+        "colunas": 1,
         "campos": [
           {
             "id": "nomeFuncionario",
             "tipo": "lookup",
             "label": "Nome completo do funcionário",
             "obrigatorio": true,
-            "largura": "half",
             "catalogo": "funcionarios",
             "placeholder": "Ex.: Maria Aparecida de Souza"
-          },
-          {
-            "id": "novoCargo",
-            "tipo": "lookup",
-            "label": "Novo cargo",
-            "obrigatorio": true,
-            "largura": "half",
-            "catalogo": "cargos",
-            "placeholder": "Ex.: Analista Administrativo Pleno"
           }
         ]
       },
       {
-        "id": "remuneracao",
-        "titulo": "Remuneração",
-        "colunas": 2,
+        "id": "tipoMovimentacao",
+        "titulo": "Tipo de movimentação",
+        "descricao": "Selecione o que será alterado. Pode marcar mais de um — uma alteração de cargo não exige alteração salarial (e vice-versa). O campo correspondente abre ao marcar \"Sim\".",
+        "colunas": 3,
         "campos": [
+          {
+            "id": "alteracaoCargo",
+            "tipo": "simNao",
+            "label": "Alteração de cargo?",
+            "obrigatorio": true
+          },
           {
             "id": "alteracaoSalarial",
             "tipo": "simNao",
-            "label": "Haverá alteração salarial?",
-            "obrigatorio": true,
-            "largura": "half"
+            "label": "Alteração salarial?",
+            "obrigatorio": true
           },
+          {
+            "id": "transferencia",
+            "tipo": "simNao",
+            "label": "Transferência de unidade/departamento/setor?",
+            "obrigatorio": true
+          }
+        ]
+      },
+      {
+        "id": "detalheCargo",
+        "titulo": "Alteração de cargo",
+        "colunas": 2,
+        "campos": [
+          {
+            "id": "novoCargo",
+            "tipo": "lookup",
+            "label": "Novo cargo",
+            "largura": "half",
+            "catalogo": "cargos",
+            "placeholder": "Ex.: Analista Administrativo Pleno",
+            "visivelQuando": { "campo": "alteracaoCargo", "operador": "igual", "valor": true },
+            "obrigatorioQuando": { "campo": "alteracaoCargo", "operador": "igual", "valor": true }
+          },
+          {
+            "id": "cargoConfianca",
+            "tipo": "simNao",
+            "label": "Cargo de confiança?",
+            "largura": "half",
+            "visivelQuando": { "campo": "alteracaoCargo", "operador": "igual", "valor": true },
+            "obrigatorioQuando": { "campo": "alteracaoCargo", "operador": "igual", "valor": true }
+          },
+          {
+            "id": "notaConfianca",
+            "tipo": "banner",
+            "label": "Observação",
+            "tomBanner": "info",
+            "conteudo": "Cargo de confiança tem percentual fixo — por isso não há campo de valor.",
+            "visivelQuando": { "campo": "cargoConfianca", "operador": "igual", "valor": true }
+          }
+        ]
+      },
+      {
+        "id": "detalheSalarial",
+        "titulo": "Alteração salarial",
+        "colunas": 2,
+        "campos": [
           {
             "id": "novoSalario",
             "tipo": "moeda",
@@ -73,8 +115,9 @@
             "id": "ajudaCusto",
             "tipo": "simNao",
             "label": "Ajuda de custo?",
-            "obrigatorio": true,
-            "largura": "half"
+            "largura": "half",
+            "visivelQuando": { "campo": "alteracaoSalarial", "operador": "igual", "valor": true },
+            "obrigatorioQuando": { "campo": "alteracaoSalarial", "operador": "igual", "valor": true }
           },
           {
             "id": "valorAjudaCusto",
@@ -83,40 +126,21 @@
             "largura": "half",
             "visivelQuando": { "campo": "ajudaCusto", "operador": "igual", "valor": true },
             "obrigatorioQuando": { "campo": "ajudaCusto", "operador": "igual", "valor": true }
-          },
-          {
-            "id": "cargoConfianca",
-            "tipo": "simNao",
-            "label": "Cargo de confiança?",
-            "obrigatorio": true
-          },
-          {
-            "id": "notaConfianca",
-            "tipo": "banner",
-            "label": "Observação",
-            "tomBanner": "info",
-            "conteudo": "Cargo de confiança tem percentual fixo — por isso não há campo de valor."
           }
         ]
       },
       {
-        "id": "transferencia",
+        "id": "detalheTransferencia",
         "titulo": "Transferência",
-        "descricao": "Preencha apenas se a movimentação envolver mudança de unidade, departamento ou setor.",
         "colunas": 3,
         "campos": [
           {
-            "id": "transferencia",
-            "tipo": "simNao",
-            "label": "Haverá transferência de unidade, departamento ou setor?"
-          },
-          {
             "id": "novaUnidade",
-            "tipo": "lookup",
+            "tipo": "select",
             "label": "Nova unidade",
             "largura": "third",
             "catalogo": "unidades",
-            "placeholder": "Unidade / obra",
+            "placeholder": "Selecione a unidade / obra",
             "visivelQuando": { "campo": "transferencia", "operador": "igual", "valor": true },
             "obrigatorioQuando": { "campo": "transferencia", "operador": "igual", "valor": true }
           },
