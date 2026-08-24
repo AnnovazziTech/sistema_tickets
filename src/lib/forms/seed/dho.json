@@ -85,8 +85,7 @@
             "largura": "half",
             "catalogo": "cargos",
             "placeholder": "Ex.: Analista Administrativo Pleno",
-            "visivelQuando": { "campo": "alteracaoCargo", "operador": "igual", "valor": true },
-            "obrigatorioQuando": { "campo": "alteracaoCargo", "operador": "igual", "valor": true }
+            "visivelQuando": { "campo": "alteracaoCargo", "operador": "igual", "valor": true }
           },
           {
             "id": "cargoConfianca",
