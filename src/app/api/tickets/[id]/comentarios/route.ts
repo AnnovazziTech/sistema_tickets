@@ -1,33 +1,33 @@
 import { NextResponse } from "next/server";
-import { authAtivo, sessaoAtual } from "@/lib/auth/sessao";
-import { adicionarComentario } from "@/lib/tickets/ticketRepo";
+import { z } from "zod";
+import { escopoAtual } from "@/lib/auth/sessao";
+import { registrarFalha } from "@/lib/falhas";
+import { lerIdDeRota } from "@/lib/parametros-rota";
+import { idInvalido, lerCorpoJson, respostaDaGestao, respostaDeFalha } from "@/lib/tickets/http";
+import { comentarNoChamado } from "@/lib/tickets/servico";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const Corpo = z.object({ corpo: z.string().trim().min(1).max(4000) });
+
+/** Comenta no chamado. ADMIN em qualquer chamado; GESTOR só nos do próprio setor. */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const sessao = await sessaoAtual();
-  const pode = !authAtivo() || sessao?.user?.papel === "ADMIN" || sessao?.user?.papel === "GESTOR";
-  if (!pode) return NextResponse.json({ error: "Acesso restrito." }, { status: 403 });
+  const escopo = await escopoAtual();
+  if (!escopo.logado) return respostaDeFalha("NAO_AUTENTICADO");
 
-  const { id } = await params;
-  let body: { corpo?: string };
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Corpo inválido." }, { status: 400 });
-  }
-  if (!body.corpo?.trim()) return NextResponse.json({ error: "Comentário vazio." }, { status: 422 });
+  const id = lerIdDeRota((await params).id);
+  if (id === null) return idInvalido();
+
+  const bruto = await lerCorpoJson(req);
+  if (!bruto.ok) return NextResponse.json({ error: "Corpo inválido." }, { status: 400 });
+  const corpo = Corpo.safeParse(bruto.valor);
+  if (!corpo.success) return NextResponse.json({ error: "Comentário vazio ou longo demais." }, { status: 422 });
 
   try {
-    const ok = await adicionarComentario(Number(id), body.corpo.trim(), {
-      id: (sessao?.user as { id?: string } | undefined)?.id,
-      nome: sessao?.user?.name ?? null,
-    });
-    if (!ok) return NextResponse.json({ error: "Ticket não encontrado." }, { status: 404 });
-    return NextResponse.json({ ok: true }, { status: 201 });
+    return respostaDaGestao(await comentarNoChamado(escopo, id, corpo.data.corpo), 201);
   } catch (err) {
-    console.error("[POST comentarios]", err);
+    registrarFalha("POST /api/tickets/[id]/comentarios", err);
     return NextResponse.json({ error: "Falha ao comentar." }, { status: 503 });
   }
 }

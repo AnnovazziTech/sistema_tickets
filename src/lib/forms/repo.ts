@@ -1,4 +1,5 @@
 import { query, temBanco } from "@/lib/db";
+import { registrarFalha } from "@/lib/falhas";
 import type { FormDef } from "./tipos";
 import { SEED_DHO } from "./seedDho";
 
@@ -64,7 +65,7 @@ export async function getFormularioPublicado(
       };
     }
    } catch (err) {
-      console.error("[repo] formulários indisponíveis, tentando seed:", err);
+      registrarFalha("repo.getFormularioPublicado (tentando seed)", err);
     }
   }
 

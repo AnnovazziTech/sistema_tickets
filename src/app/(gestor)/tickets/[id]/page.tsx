@@ -4,7 +4,9 @@ import { Card, PageHeader } from "@/components/ui";
 import { Campo } from "@/components/form-fields";
 import { StatusChanger } from "@/components/tickets/StatusChanger";
 import { AssumirBtn, Comentarios } from "@/components/tickets/Comentarios";
-import { getTicket } from "@/lib/tickets/ticketRepo";
+import { escopoDaTela } from "@/lib/auth/sessao";
+import { lerIdDeRota } from "@/lib/parametros-rota";
+import { lerChamado } from "@/lib/tickets/servico";
 import { rotuloStatus, tomStatus } from "@/lib/tickets/status";
 import { camposDeDados } from "@/lib/forms/tipos";
 import { formatarResposta } from "@/lib/forms/formatarResposta";
@@ -12,9 +14,15 @@ import { formatarResposta } from "@/lib/forms/formatarResposta";
 export const dynamic = "force-dynamic";
 
 export default async function TicketDetalhe({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const t = await getTicket(Number(id));
-  if (!t) notFound();
+  const id = lerIdDeRota((await params).id);
+  if (id === null) notFound();
+  // A tela confere a sessão por conta própria (o layout não protege a página sozinho).
+  const escopo = await escopoDaTela(`/tickets/${id}`);
+  // ADMIN: todos; GESTOR: os do setor; qualquer pessoa: os que abriu. Fora disso, 404.
+  const lido = await lerChamado(escopo, id);
+  if (!lido) notFound();
+  const t = lido.chamado;
+  const gerir = lido.podeGerir;
 
   const campos = camposDeDados(t.def).filter((c) => formatarResposta(c, t.respostas[c.id]) !== "");
 
@@ -40,7 +48,7 @@ export default async function TicketDetalhe({ params }: { params: Promise<{ id: 
           </Card>
 
           <Card titulo="Comentários">
-            <Comentarios ticketId={t.id} comentarios={t.comentarios} />
+            <Comentarios ticketId={t.id} comentarios={t.comentarios} podeComentar={gerir} />
           </Card>
 
           <Card titulo="Histórico">
@@ -81,8 +89,8 @@ export default async function TicketDetalhe({ params }: { params: Promise<{ id: 
                 </span>
               )}
             </div>
-            <StatusChanger ticketId={t.id} statusAtual={t.status} />
-            <div className="mt-3 border-t border-faj-border pt-3">
+            {gerir && <StatusChanger ticketId={t.id} statusAtual={t.status} />}
+            <div className={gerir ? "mt-3 border-t border-faj-border pt-3" : ""}>
               <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-faj-texto-muted">
                 Responsável
               </p>
@@ -91,7 +99,7 @@ export default async function TicketDetalhe({ params }: { params: Promise<{ id: 
               ) : (
                 <p className="mb-2 text-sm text-faj-texto-muted">Sem responsável</p>
               )}
-              <AssumirBtn ticketId={t.id} />
+              {gerir && <AssumirBtn ticketId={t.id} />}
             </div>
           </Card>
 

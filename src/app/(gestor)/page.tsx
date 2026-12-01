@@ -3,12 +3,12 @@ import { LayoutGrid, Ticket } from "lucide-react";
 import { Card, PageHeader } from "@/components/ui";
 import { IconeDinamico } from "@/components/builder/IconeDinamico";
 import { listarSetoresComFormularios } from "@/lib/forms/publicados";
-import { escopoAtual } from "@/lib/auth/sessao";
+import { escopoDaTela } from "@/lib/auth/sessao";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const escopo = await escopoAtual();
+  const escopo = await escopoDaTela("/");
   let setores = await listarSetoresComFormularios();
 
   // Gestor/membro com setor definido vê apenas o próprio setor.

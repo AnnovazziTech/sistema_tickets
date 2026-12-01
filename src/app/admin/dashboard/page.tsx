@@ -4,11 +4,13 @@ import { Card, PageHeader } from "@/components/ui";
 import { KpiCard, formatarDuracao } from "@/components/dashboard/KpiCard";
 import { BarSetor, DonutStatus, LinhaSerie } from "@/components/dashboard/Graficos";
 import { getDashboard } from "@/lib/dashboard";
+import { escopoDeAdmin } from "@/lib/auth/sessao";
 import { rotuloStatus, tomStatus } from "@/lib/tickets/status";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
+  await escopoDeAdmin("/admin/dashboard");
   const d = await getDashboard();
 
   return (

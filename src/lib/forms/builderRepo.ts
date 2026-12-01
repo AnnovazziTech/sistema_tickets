@@ -1,4 +1,5 @@
 import { query, temBanco } from "@/lib/db";
+import { registrarFalha } from "@/lib/falhas";
 import type { FormDef } from "./tipos";
 
 export type FormularioResumo = {
@@ -59,7 +60,7 @@ export async function listarFormularios(): Promise<FormularioResumo[]> {
       publicado: r.publicado,
     }));
   } catch (err) {
-    console.error("[builderRepo.listarFormularios]", err);
+    registrarFalha("builderRepo.listarFormularios", err);
     return [];
   }
 }
@@ -132,7 +133,7 @@ export async function getFormularioParaEdicao(id: number): Promise<FormularioEdi
       def: ver?.definicao ?? defVazio(meta.nome),
     };
   } catch (err) {
-    console.error("[builderRepo.getFormularioParaEdicao]", err);
+    registrarFalha("builderRepo.getFormularioParaEdicao", err);
     return null;
   }
 }

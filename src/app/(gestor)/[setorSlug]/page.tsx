@@ -3,18 +3,19 @@ import { notFound, redirect } from "next/navigation";
 import { Card, PageHeader } from "@/components/ui";
 import { IconeDinamico } from "@/components/builder/IconeDinamico";
 import { getSetorPorSlug, listarFormulariosPublicados } from "@/lib/forms/publicados";
-import { escopoAtual } from "@/lib/auth/sessao";
+import { escopoDaTela } from "@/lib/auth/sessao";
+import { lerSlugDeRota } from "@/lib/parametros-rota";
+import { podeAbrirNoSetor } from "@/lib/tickets/acesso";
 
 export const dynamic = "force-dynamic";
 
 export default async function SetorHome({ params }: { params: Promise<{ setorSlug: string }> }) {
-  const { setorSlug } = await params;
-  const escopo = await escopoAtual();
+  const setorSlug = lerSlugDeRota((await params).setorSlug);
+  if (!setorSlug) notFound();
+  const escopo = await escopoDaTela(`/${setorSlug}`);
 
   // Gestor/membro só acessa o próprio setor.
-  if (!escopo.admin && escopo.setorSlug && escopo.setorSlug !== setorSlug) {
-    redirect("/sem-acesso");
-  }
+  if (!podeAbrirNoSetor(escopo, setorSlug)) redirect("/sem-acesso");
 
   const setor = await getSetorPorSlug(setorSlug);
   if (!setor) notFound();

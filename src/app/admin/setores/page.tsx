@@ -3,11 +3,13 @@ import { Boxes } from "lucide-react";
 import { Card, PageHeader } from "@/components/ui";
 import { IconeDinamico } from "@/components/builder/IconeDinamico";
 import { listarSetores } from "@/lib/forms/builderRepo";
+import { escopoDeAdmin } from "@/lib/auth/sessao";
 import { NovoSetor } from "./NovoSetor";
 
 export const dynamic = "force-dynamic";
 
 export default async function SetoresPage() {
+  await escopoDeAdmin("/admin/setores");
   const setores = await listarSetores();
 
   return (

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ehAdmin } from "@/lib/auth/sessao";
 import { criarSetor, listarSetores } from "@/lib/forms/builderRepo";
+import { registrarFalha } from "@/lib/falhas";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,7 +33,7 @@ export async function POST(req: Request) {
     });
     return NextResponse.json({ id }, { status: 201 });
   } catch (err) {
-    console.error("[POST /api/setores]", err);
+    registrarFalha("POST /api/setores", err);
     return NextResponse.json(
       { error: "Não foi possível criar o setor (verifique DATABASE_URL e a migração)." },
       { status: 503 },

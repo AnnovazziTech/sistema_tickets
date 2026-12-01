@@ -1,5 +1,8 @@
+import type { PoolClient } from "pg";
 import { query, temBanco } from "@/lib/db";
+import { registrarFalha } from "@/lib/falhas";
 import type { FormDef } from "@/lib/forms/tipos";
+import type { RecorteDaFila } from "./acesso";
 import { FECHADOS, type StatusTicket } from "./status";
 
 export type { StatusTicket } from "./status";
@@ -10,6 +13,7 @@ export type TicketDetalhe = {
   protocolo: string | null;
   titulo: string | null;
   setorNome: string;
+  setorSlug: string;
   status: StatusTicket;
   respostas: Record<string, unknown>;
   solicitanteNome: string | null;
@@ -40,17 +44,36 @@ export type TicketLinha = {
   slaEstourado: boolean;
 };
 
-/** Lista tickets com filtros opcionais (setor/status). Sem banco → []. */
-export async function listarTickets(
-  opts: { setorSlug?: string | null; status?: string | null; limite?: number } = {},
-): Promise<TicketLinha[]> {
+/**
+ * Lista tickets dentro do recorte de quem pede (ver `recorteDaFila`), com filtro opcional de
+ * status. Sem banco → [].
+ */
+export async function listarTickets(opts: {
+  recorte: RecorteDaFila;
+  status?: StatusTicket | null;
+  limite?: number;
+}): Promise<TicketLinha[]> {
   if (!temBanco()) return [];
+  const { recorte } = opts;
+  if (recorte.tipo === "nenhum") return [];
   try {
     const cond: string[] = [];
     const p: unknown[] = [];
-    if (opts.setorSlug) {
-      p.push(opts.setorSlug);
+    if (recorte.tipo === "todos" && recorte.setorSlug) {
+      p.push(recorte.setorSlug);
       cond.push(`s.slug = $${p.length}`);
+    } else if (recorte.tipo === "setorEProprios") {
+      p.push(recorte.setorSlug);
+      const doSetor = `s.slug = $${p.length}`;
+      if (recorte.email) {
+        p.push(recorte.email);
+        cond.push(`(${doSetor} OR lower(btrim(t.solicitante_email)) = $${p.length})`);
+      } else {
+        cond.push(doSetor);
+      }
+    } else if (recorte.tipo === "proprios") {
+      p.push(recorte.email);
+      cond.push(`lower(btrim(t.solicitante_email)) = $${p.length}`);
     }
     if (opts.status) {
       p.push(opts.status);
@@ -89,7 +112,7 @@ export async function listarTickets(
       slaEstourado: r.sla_estourado,
     }));
   } catch (err) {
-    console.error("[listarTickets]", err);
+    registrarFalha("listarTickets", err);
     return [];
   }
 }
@@ -103,6 +126,7 @@ export async function getTicket(id: number): Promise<TicketDetalhe | null> {
         protocolo: string | null;
         titulo: string | null;
         setor_nome: string;
+        setor_slug: string;
         status: StatusTicket;
         respostas: Record<string, unknown>;
         solicitante_nome: string | null;
@@ -113,7 +137,8 @@ export async function getTicket(id: number): Promise<TicketDetalhe | null> {
         responsavel_nome: string | null;
         definicao: FormDef;
       }>(
-        `SELECT t.id, t.protocolo, t.titulo, s.nome AS setor_nome, t.status::text AS status,
+        `SELECT t.id, t.protocolo, t.titulo, s.nome AS setor_nome, s.slug AS setor_slug,
+                t.status::text AS status,
                 t.respostas, t.solicitante_nome, t.solicitante_email,
                 to_char(t.data_abertura, 'DD/MM/YYYY HH24:MI') AS data_abertura,
                 t.sla_resposta_estourado, t.sla_resolucao_estourado, t.responsavel_nome,
@@ -151,6 +176,7 @@ export async function getTicket(id: number): Promise<TicketDetalhe | null> {
       protocolo: t.protocolo,
       titulo: t.titulo,
       setorNome: t.setor_nome,
+      setorSlug: t.setor_slug,
       status: t.status,
       respostas: t.respostas,
       solicitanteNome: t.solicitante_nome,
@@ -164,24 +190,50 @@ export async function getTicket(id: number): Promise<TicketDetalhe | null> {
       comentarios: coments,
     };
   } catch (err) {
-    console.error("[getTicket]", err);
+    registrarFalha("getTicket", err);
     return null;
   }
 }
 
-export async function mudarStatus(
-  id: number,
+/** O que a gestão precisa do chamado, lido com a linha travada (FOR UPDATE). */
+export type ChamadoTravado = {
+  id: number;
+  setorSlug: string;
+  solicitanteEmail: string | null;
+  status: StatusTicket;
+};
+
+export type Autor = { id: string | null; nome: string | null };
+
+/** Lê e trava o chamado dentro da transação `c`. Null se não existir. */
+export async function travarChamado(c: PoolClient, id: number): Promise<ChamadoTravado | null> {
+  const r = await c.query<{
+    id: string;
+    setor_slug: string;
+    solicitante_email: string | null;
+    status: StatusTicket;
+  }>(
+    `SELECT t.id, s.slug AS setor_slug, t.solicitante_email, t.status::text AS status
+       FROM tickets.tickets t
+       JOIN tickets.setores s ON s.id = t.setor_id
+      WHERE t.id = $1
+        FOR UPDATE OF t`,
+    [id],
+  );
+  const t = r.rows[0];
+  if (!t) return null;
+  return { id: Number(t.id), setorSlug: t.setor_slug, solicitanteEmail: t.solicitante_email, status: t.status };
+}
+
+export async function gravarStatus(
+  c: PoolClient,
+  chamado: ChamadoTravado,
   novo: StatusTicket,
   comentario: string | null,
-  autor: { id?: string | null; nome?: string | null },
-): Promise<boolean> {
-  const cur = (
-    await query<{ status: StatusTicket }>(`SELECT status::text AS status FROM tickets.tickets WHERE id = $1`, [id])
-  )[0];
-  if (!cur) return false;
-
+  autor: Autor,
+): Promise<void> {
   const fechado = FECHADOS.includes(novo);
-  await query(
+  await c.query(
     `UPDATE tickets.tickets SET
         status = $2::tickets.ticket_status,
         data_primeira_resposta = CASE WHEN data_primeira_resposta IS NULL AND $2::tickets.ticket_status <> 'aberto'
@@ -196,48 +248,39 @@ export async function mudarStatus(
              ELSE sla_resolucao_estourado END,
         updated_at = now()
       WHERE id = $1`,
-    [id, novo, fechado],
+    [chamado.id, novo, fechado],
   );
-  await query(
+  await c.query(
     `INSERT INTO tickets.ticket_historico (ticket_id, de_status, para_status, autor_id, autor_nome, comentario)
      VALUES ($1, $2, $3, $4, $5, $6)`,
-    [id, cur.status, novo, autor.id ?? null, autor.nome ?? null, comentario],
+    [chamado.id, chamado.status, novo, autor.id, autor.nome, comentario],
   );
-  return true;
 }
 
-export async function adicionarComentario(
-  id: number,
+export async function gravarComentario(
+  c: PoolClient,
+  chamado: ChamadoTravado,
   corpo: string,
-  autor: { id?: string | null; nome?: string | null },
-): Promise<boolean> {
-  const existe = (await query(`SELECT 1 FROM tickets.tickets WHERE id = $1`, [id]))[0];
-  if (!existe) return false;
-  await query(
+  autor: Autor,
+): Promise<void> {
+  await c.query(
     `INSERT INTO tickets.ticket_comentarios (ticket_id, autor_id, autor_nome, corpo)
      VALUES ($1, $2, $3, $4)`,
-    [id, autor.id ?? null, autor.nome ?? null, corpo],
+    [chamado.id, autor.id, autor.nome, corpo],
   );
-  await query(`UPDATE tickets.tickets SET updated_at = now() WHERE id = $1`, [id]);
-  return true;
+  await c.query(`UPDATE tickets.tickets SET updated_at = now() WHERE id = $1`, [chamado.id]);
 }
 
-export async function assumirTicket(
-  id: number,
-  autor: { id?: string | null; nome?: string | null },
-): Promise<boolean> {
-  const r = await query<{ id: string }>(
+export async function gravarResponsavel(c: PoolClient, chamado: ChamadoTravado, autor: Autor): Promise<void> {
+  await c.query(
     `UPDATE tickets.tickets
         SET responsavel_usuario_id = $2, responsavel_nome = $3, updated_at = now()
-      WHERE id = $1
-      RETURNING id`,
-    [id, autor.id ?? null, autor.nome ?? null],
+      WHERE id = $1`,
+    [chamado.id, autor.id, autor.nome],
   );
-  if (r.length === 0) return false;
-  await query(
+  await c.query(
     `INSERT INTO tickets.ticket_historico (ticket_id, para_status, autor_id, autor_nome, comentario)
-     SELECT $1, status, $2, $3, 'Assumiu o ticket' FROM tickets.tickets WHERE id = $1`,
-    [id, autor.id ?? null, autor.nome ?? null],
+     VALUES ($1, $2::tickets.ticket_status, $3, $4, 'Assumiu o ticket')`,
+    [chamado.id, chamado.status, autor.id, autor.nome],
   );
-  return true;
 }

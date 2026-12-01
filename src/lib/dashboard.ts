@@ -1,4 +1,5 @@
 import { query, temBanco } from "@/lib/db";
+import { registrarFalha } from "@/lib/falhas";
 
 export type KpisGerais = {
   abertos: number;
@@ -104,7 +105,7 @@ export async function getDashboard(): Promise<DashboardData> {
       disponivel: true,
     };
   } catch (err) {
-    console.error("[dashboard] indisponível:", err);
+    registrarFalha("dashboard", err);
     return VAZIO;
   }
 }

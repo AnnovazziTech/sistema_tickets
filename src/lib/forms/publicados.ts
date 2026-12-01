@@ -1,4 +1,5 @@
 import { query, temBanco } from "@/lib/db";
+import { registrarFalha } from "@/lib/falhas";
 
 export type FormPub = { slug: string; nome: string; descricao: string | null; icone: string | null };
 export type SetorComForms = {
@@ -21,7 +22,7 @@ export async function listarFormulariosPublicados(setorSlug: string): Promise<Fo
       [setorSlug],
     );
   } catch (err) {
-    console.error("[listarFormulariosPublicados]", err);
+    registrarFalha("listarFormulariosPublicados", err);
     return [];
   }
 }
@@ -58,7 +59,7 @@ export async function listarSetoresComFormularios(): Promise<SetorComForms[]> {
     }
     return [...mapa.values()];
   } catch (err) {
-    console.error("[listarSetoresComFormularios]", err);
+    registrarFalha("listarSetoresComFormularios", err);
     return [];
   }
 }

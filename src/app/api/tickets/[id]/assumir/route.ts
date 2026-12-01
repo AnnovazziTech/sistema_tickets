@@ -1,25 +1,25 @@
 import { NextResponse } from "next/server";
-import { authAtivo, sessaoAtual } from "@/lib/auth/sessao";
-import { assumirTicket } from "@/lib/tickets/ticketRepo";
+import { escopoAtual } from "@/lib/auth/sessao";
+import { registrarFalha } from "@/lib/falhas";
+import { lerIdDeRota } from "@/lib/parametros-rota";
+import { idInvalido, respostaDaGestao, respostaDeFalha } from "@/lib/tickets/http";
+import { assumirChamado } from "@/lib/tickets/servico";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/** Assume o chamado. ADMIN em qualquer chamado; GESTOR só nos do próprio setor. */
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const sessao = await sessaoAtual();
-  const pode = !authAtivo() || sessao?.user?.papel === "ADMIN" || sessao?.user?.papel === "GESTOR";
-  if (!pode) return NextResponse.json({ error: "Acesso restrito." }, { status: 403 });
+  const escopo = await escopoAtual();
+  if (!escopo.logado) return respostaDeFalha("NAO_AUTENTICADO");
 
-  const { id } = await params;
+  const id = lerIdDeRota((await params).id);
+  if (id === null) return idInvalido();
+
   try {
-    const ok = await assumirTicket(Number(id), {
-      id: (sessao?.user as { id?: string } | undefined)?.id,
-      nome: sessao?.user?.name ?? "Responsável",
-    });
-    if (!ok) return NextResponse.json({ error: "Ticket não encontrado." }, { status: 404 });
-    return NextResponse.json({ ok: true });
+    return respostaDaGestao(await assumirChamado(escopo, id), 200);
   } catch (err) {
-    console.error("[POST assumir]", err);
+    registrarFalha("POST /api/tickets/[id]/assumir", err);
     return NextResponse.json({ error: "Falha ao assumir." }, { status: 503 });
   }
 }

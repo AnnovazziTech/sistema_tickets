@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Ticket } from "lucide-react";
 import { Card, PageHeader } from "@/components/ui";
-import { listarTickets } from "@/lib/tickets/ticketRepo";
-import { STATUS_VALIDOS, rotuloStatus, tomStatus } from "@/lib/tickets/status";
-import { escopoAtual } from "@/lib/auth/sessao";
+import { listarFila } from "@/lib/tickets/servico";
+import { STATUS_VALIDOS, rotuloStatus, tomStatus, type StatusTicket } from "@/lib/tickets/status";
+import { escopoDaTela } from "@/lib/auth/sessao";
+import { lerSlugDeRota } from "@/lib/parametros-rota";
 
 export const dynamic = "force-dynamic";
 
@@ -12,12 +13,17 @@ export default async function TicketsPage({
 }: {
   searchParams: Promise<{ status?: string; setor?: string }>;
 }) {
-  const { status, setor } = await searchParams;
-  const escopo = await escopoAtual();
+  const busca = await searchParams;
+  const escopo = await escopoDaTela("/tickets");
 
-  // Não-admin só enxerga o próprio setor (quando definido).
-  const setorSlug = escopo.admin ? setor || null : escopo.setorSlug;
-  const tickets = await listarTickets({ setorSlug, status: status || null });
+  // Filtros só com valor conhecido; o resto é ignorado.
+  const status = STATUS_VALIDOS.includes(busca.status as StatusTicket) ? (busca.status as StatusTicket) : null;
+  const setor = typeof busca.setor === "string" ? lerSlugDeRota(busca.setor) : null;
+
+  // ADMIN: todos (com filtro de setor opcional); GESTOR: o próprio setor e os que abriu;
+  // os demais, inclusive quem não tem setor mapeado: só os que abriram.
+  const tickets = await listarFila(escopo, { setorSlug: escopo.admin ? setor : null, status });
+  const gestorDeSetor = escopo.papel === "GESTOR" && !!escopo.setorSlug;
 
   const filtro = (label: string, valor: string | null) => {
     const params = new URLSearchParams();
@@ -45,9 +51,9 @@ export default async function TicketsPage({
         subtitulo={
           escopo.admin
             ? "Todos os setores."
-            : escopo.setorSlug
-              ? `Setor: ${escopo.setorSlug}`
-              : "Seus tickets."
+            : gestorDeSetor
+              ? `Setor: ${escopo.setorSlug} e os tickets que você abriu.`
+              : "Tickets que você abriu."
         }
         icone={Ticket}
       />

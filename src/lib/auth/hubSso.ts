@@ -14,6 +14,7 @@
  */
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { query } from "@/lib/db";
+import { registrarFalha } from "@/lib/falhas";
 import type { Papel } from "@/lib/auth/resolverPapel";
 
 const JWKS_URL =
@@ -101,7 +102,7 @@ export async function resolverSetor(
     );
     return { setorSlug: m[0]?.slug ?? null, setorNome: nome };
   } catch (err) {
-    console.error("[hubSso.resolverSetor]", err);
+    registrarFalha("hubSso.resolverSetor", err);
     return { setorSlug: null, setorNome: null };
   }
 }
@@ -123,6 +124,6 @@ export async function sincronizarUsuario(
       [c.sub, c.email, c.nome, c.setorId, setorNome, papel, c.nivel],
     );
   } catch (err) {
-    console.error("[hubSso.sincronizarUsuario]", err);
+    registrarFalha("hubSso.sincronizarUsuario", err);
   }
 }

@@ -100,6 +100,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return token;
     },
     async session({ session, token }) {
+      // Id do usuário (uuid do diretório no login pelo Hub): usado como autor nas gravações.
+      if (typeof token.sub === "string") session.user.id = token.sub;
       session.user.papel = (token.papel as Papel) ?? "MEMBRO";
       session.user.setorId = (token.setorId as string | null) ?? null;
       session.user.setorNome = (token.setorNome as string | null) ?? null;

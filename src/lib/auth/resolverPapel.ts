@@ -1,4 +1,5 @@
 import { query } from "@/lib/db";
+import { registrarFalha } from "@/lib/falhas";
 
 export type Papel = "ADMIN" | "GESTOR" | "MEMBRO";
 export type PapelResolvido = {
@@ -93,7 +94,7 @@ export async function resolverPapel(email: string): Promise<PapelResolvido> {
 
     return { papel, setorId: u.setor_id, setorNome: u.setor_nome, setorSlug, nome: u.nome, usuarioId: u.id };
   } catch (err) {
-    console.error("[resolverPapel]", err);
+    registrarFalha("resolverPapel", err);
     return MEMBRO;
   }
 }

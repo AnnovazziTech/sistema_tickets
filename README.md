@@ -282,8 +282,32 @@ O papel é resolvido em `lib/auth/resolverPapel.ts` a partir do diretório `sist
 - **MEMBRO** — demais.
 
 > **Auth é opt-in por ambiente:** sem `AUTH_SECRET`, a plataforma roda **aberta** (modo dev, ótimo
-> para visualizar). Com `AUTH_SECRET`, o gating é aplicado (layouts de `(gestor)` e `admin` checam
-> a sessão e redirecionam). O link "Admin" no topo só aparece para ADMIN.
+> para visualizar). Com `AUTH_SECRET`, o gating é aplicado. O link "Admin" no topo só aparece para ADMIN.
+
+### Quem pode o quê nos chamados
+
+As regras ficam num lugar só, `src/lib/tickets/acesso.ts`, e são aplicadas pelo serviço
+(`src/lib/tickets/servico.ts`) em toda tela e rota. O escopo de quem pede vem de `escopoAtual`
+(`src/lib/auth/sessao.ts`): papel, setor, nome e e-mail da sessão.
+
+| Ação | ADMIN | GESTOR com setor | MEMBRO, ou GESTOR sem setor mapeado | Anônimo |
+|---|---|---|---|---|
+| Abrir chamado | qualquer setor | só o próprio setor | o próprio setor; sem setor mapeado, qualquer um | 401 / login |
+| Ler o chamado | todos | os do setor e os que abriu | só os que abriu | login |
+| Fila (`/tickets`) | todos (filtro `?setor=`) | os do setor e os que abriu | só os que abriu | login |
+| Status, comentário, assumir | todos | só os do setor | nenhum (403) | 401 |
+
+- **Abertura exige login** (Hub de Acesso). Não existe abertura anônima, nem por link de
+  formulário. O solicitante gravado é sempre o da sessão: `solicitanteNome`/`solicitanteEmail`
+  que venham no corpo são substituídos, e chave que não é campo do formulário não é gravada.
+- "Os que abriu" = `solicitante_email` igual ao e-mail da sessão (sem diferenciar maiúsculas).
+- Chamado fora do alcance de leitura responde **404**, sem revelar que existe. Na gestão, quem
+  não é ADMIN recebe **403** tanto para chamado de outro setor quanto para id inexistente.
+- **Cada tela confere a sessão por conta própria** (`escopoDaTela`, `escopoDeAdmin`). O layout
+  não basta: layout e página são renderizados em paralelo e, num pedido RSC, o conteúdo da
+  página sai junto com o redirect do layout.
+- Ids de rota são validados (inteiro positivo); id inválido dá 400 na API e 404 na tela.
+- Falha de banco vai para o log só com o código (`{"onde","codigo"}`), nunca a mensagem crua.
 
 ---
 
@@ -328,29 +352,30 @@ SMTP não estiver configurado ou falhar, o ticket é gravado mesmo assim (`email
 
 | Método | Rota | Acesso | Descrição |
 |---|---|---|---|
-| `POST` | `/api/abrir/[setorSlug]/[formSlug]` | público* | Abre um ticket (valida contra a definição publicada). |
-| `POST` | `/api/movimentacao` | público* | Shim de compatibilidade do DHO (delega ao genérico). |
+| `POST` | `/api/abrir/[setorSlug]/[formSlug]` | logado (ver regras) | Abre um ticket (valida contra a definição publicada). |
+| `POST` | `/api/movimentacao` | logado (ver regras) | Shim de compatibilidade do DHO (delega ao genérico). |
 | `GET/POST` | `/api/setores` | ADMIN | Lista / cria setor. |
 | `GET/POST` | `/api/formularios` | ADMIN | Lista / cria formulário. |
 | `PUT` | `/api/formularios/[id]` | ADMIN | Salva rascunho da definição. |
 | `POST` | `/api/formularios/[id]/publicar` | ADMIN | Publica nova versão. |
-| `PATCH` | `/api/tickets/[id]/status` | ADMIN/GESTOR | Troca status (recalcula SLA + histórico). |
-| `POST` | `/api/tickets/[id]/comentarios` | ADMIN/GESTOR | Adiciona comentário à timeline. |
-| `POST` | `/api/tickets/[id]/assumir` | ADMIN/GESTOR | Define o usuário atual como responsável. |
+| `PATCH` | `/api/tickets/[id]/status` | ADMIN / GESTOR do setor | Troca status (recalcula SLA + histórico). |
+| `POST` | `/api/tickets/[id]/comentarios` | ADMIN / GESTOR do setor | Adiciona comentário à timeline. |
+| `POST` | `/api/tickets/[id]/assumir` | ADMIN / GESTOR do setor | Define o usuário atual como responsável. |
 | `GET/POST` | `/api/auth/[...nextauth]` | — | Handlers do NextAuth. |
 | `GET` | `/api/consulta/chamados/resumo` | chave de serviço | Totais e prazos do período, sem pessoa. |
 | `GET` | `/api/consulta/chamados/por-mes` | chave de serviço | Totais e prazos mês a mês, sem pessoa. |
 | `GET` | `/api/consulta/chamados/abertos` | chave de serviço | Chamados em aberto, sem pessoa, paginados. |
 
-\* "público" = sem login quando a auth está desativada; com auth ativa, a abertura fica sob a área
-autenticada do gestor.
+Sem login, as rotas de chamado respondem 401. As regras por papel estão em
+[Quem pode o quê nos chamados](#quem-pode-o-quê-nos-chamados).
 
 As rotas de `/api/consulta` são só para a chave de serviço só de leitura (Cérebro FAJ) e não
 aceitam sessão de pessoa. Detalhes, regra de sigilo e como ligar em
 [docs/chave-servico-leitura.md](docs/chave-servico-leitura.md).
 
-Respostas de erro padronizadas: `400` (corpo inválido), `403` (acesso restrito), `404`
-(não encontrado), `422` (validação, com `issues:[{path,message}]`), `503` (banco indisponível).
+Respostas de erro padronizadas: `400` (corpo ou id inválido), `401` (sem login), `403` (acesso
+restrito), `404` (não encontrado), `422` (validação, com `issues:[{path,message}]`), `503` (banco
+indisponível).
 
 ---
 
@@ -361,15 +386,16 @@ Respostas de erro padronizadas: `400` (corpo inválido), `403` (acesso restrito)
 | `/` | logado | home: setores e formulários que o usuário pode abrir |
 | `/[setor]` | gestor (seu setor) | lista os formulários publicados do setor |
 | `/[setor]/[formulario]` | gestor (seu setor) | abre o formulário publicado |
-| `/tickets` | gestor/admin | **fila de tickets** com filtro por status (gestor vê só o seu setor) |
-| `/tickets/[id]` | gestor/admin | detalhe + respostas + comentários + timeline + troca de status + assumir |
+| `/tickets` | logado | **fila de tickets** com filtro por status (admin: todos; gestor: o setor e os seus; demais: os seus) |
+| `/tickets/[id]` | quem pode ler | detalhe + respostas + comentários + timeline; status, comentar e assumir só para quem gere |
 | `/login` · `/sem-acesso` | todos | login / 403 |
 | `/admin/dashboard` | ADMIN | KPIs e SLA |
 | `/admin/setores` | ADMIN | cadastrar setores |
 | `/admin/builder` · `/admin/builder/[id]` | ADMIN | listar/criar e montar formulários |
 
-**Escopo por papel:** ADMIN vê tudo; GESTOR/MEMBRO ficam restritos ao próprio setor (abertura,
-fila e home). Sem `AUTH_SECRET`, a plataforma roda aberta (dev).
+**Escopo por papel:** ADMIN vê tudo; GESTOR/MEMBRO abrem só no próprio setor; a fila e a leitura
+seguem a tabela de [Quem pode o quê nos chamados](#quem-pode-o-quê-nos-chamados). Sem
+`AUTH_SECRET`, a plataforma roda aberta (dev).
 
 ---
 
@@ -424,6 +450,7 @@ gravação exige banco).
 | `npm run migrate` | Aplica `db/migrations/*.sql` no `DATABASE_URL`. |
 | `npm run seed` | Semeia setores canônicos + formulário DHO (a partir de `src/lib/forms/seed/*.json`). |
 | `npm run test:consulta` | Teste da chave de serviço contra servidores e banco **locais** (ver `tests/consulta-servico.test.mjs`). |
+| `npm run test:acesso` | Teste de autorização dos chamados (abertura, leitura, fila, gestão) contra servidor e banco **locais** (ver `tests/acesso-chamados.test.mjs`). |
 
 ---
 

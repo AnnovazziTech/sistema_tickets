@@ -6,9 +6,12 @@ import { useRouter } from "next/navigation";
 export function Comentarios({
   ticketId,
   comentarios,
+  podeComentar = true,
 }: {
   ticketId: string;
   comentarios: { autor: string | null; corpo: string; quando: string }[];
+  /** Falso para quem só lê o chamado (o servidor recusa o comentário de qualquer forma). */
+  podeComentar?: boolean;
 }) {
   const router = useRouter();
   const [corpo, setCorpo] = useState("");
@@ -35,6 +38,9 @@ export function Comentarios({
 
   return (
     <div>
+      {comentarios.length === 0 && !podeComentar && (
+        <p className="text-sm text-faj-texto-dim">Sem comentários.</p>
+      )}
       {comentarios.length > 0 && (
         <ul className="mb-3 space-y-2">
           {comentarios.map((c, i) => (
@@ -47,22 +53,24 @@ export function Comentarios({
           ))}
         </ul>
       )}
-      <form onSubmit={comentar} className="space-y-2">
-        <textarea
-          value={corpo}
-          onChange={(e) => setCorpo(e.target.value)}
-          rows={2}
-          placeholder="Escreva um comentário..."
-          className="w-full rounded-[var(--radius-faj)] border border-faj-border bg-white px-2.5 py-2 text-sm outline-none focus:border-faj-azul-medio"
-        />
-        <button
-          type="submit"
-          disabled={enviando || !corpo.trim()}
-          className="rounded-[var(--radius-faj)] bg-faj-azul px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-faj-azul-medio disabled:opacity-60"
-        >
-          {enviando ? "Enviando..." : "Comentar"}
-        </button>
-      </form>
+      {podeComentar && (
+        <form onSubmit={comentar} className="space-y-2">
+          <textarea
+            value={corpo}
+            onChange={(e) => setCorpo(e.target.value)}
+            rows={2}
+            placeholder="Escreva um comentário..."
+            className="w-full rounded-[var(--radius-faj)] border border-faj-border bg-white px-2.5 py-2 text-sm outline-none focus:border-faj-azul-medio"
+          />
+          <button
+            type="submit"
+            disabled={enviando || !corpo.trim()}
+            className="rounded-[var(--radius-faj)] bg-faj-azul px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-faj-azul-medio disabled:opacity-60"
+          >
+            {enviando ? "Enviando..." : "Comentar"}
+          </button>
+        </form>
+      )}
     </div>
   );
 }

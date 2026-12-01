@@ -2,11 +2,14 @@ import { notFound } from "next/navigation";
 import { FormBuilder } from "@/components/builder/FormBuilder";
 import { getFormularioParaEdicao } from "@/lib/forms/builderRepo";
 import { SEED_DHO } from "@/lib/forms/seedDho";
+import { lerIdDeRota } from "@/lib/parametros-rota";
+import { escopoDeAdmin } from "@/lib/auth/sessao";
 
 export const dynamic = "force-dynamic";
 
 export default async function EditorPage({ params }: { params: Promise<{ formId: string }> }) {
   const { formId } = await params;
+  await escopoDeAdmin("/admin/builder");
 
   // Demonstração sem banco: edita o seed do DHO (não persiste).
   if (formId === "demo") {
@@ -20,7 +23,9 @@ export default async function EditorPage({ params }: { params: Promise<{ formId:
     );
   }
 
-  const f = await getFormularioParaEdicao(Number(formId));
+  const id = lerIdDeRota(formId);
+  if (id === null) notFound();
+  const f = await getFormularioParaEdicao(id);
   if (!f) notFound();
 
   return (

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ehAdmin } from "@/lib/auth/sessao";
 import { criarFormulario, listarFormularios } from "@/lib/forms/builderRepo";
+import { registrarFalha } from "@/lib/falhas";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,7 +34,7 @@ export async function POST(req: Request) {
     });
     return NextResponse.json({ id }, { status: 201 });
   } catch (err) {
-    console.error("[POST /api/formularios]", err);
+    registrarFalha("POST /api/formularios", err);
     return NextResponse.json(
       { error: "Não foi possível criar o formulário (verifique DATABASE_URL e a migração)." },
       { status: 503 },

@@ -2,11 +2,13 @@ import Link from "next/link";
 import { Wrench } from "lucide-react";
 import { Card, PageHeader } from "@/components/ui";
 import { listarFormularios, listarSetores } from "@/lib/forms/builderRepo";
+import { escopoDeAdmin } from "@/lib/auth/sessao";
 import { NovoFormulario } from "./NovoFormulario";
 
 export const dynamic = "force-dynamic";
 
 export default async function BuilderPage() {
+  await escopoDeAdmin("/admin/builder");
   const [forms, setores] = await Promise.all([listarFormularios(), listarSetores()]);
 
   return (

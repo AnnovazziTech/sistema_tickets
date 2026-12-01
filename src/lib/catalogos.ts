@@ -1,4 +1,5 @@
 import { query, temBanco } from "./db";
+import { registrarFalha } from "@/lib/falhas";
 import { CATALOGOS_VAZIO, type Catalogos } from "./catalogos-shared";
 
 export type { Catalogos } from "./catalogos-shared";
@@ -39,7 +40,7 @@ export async function getCatalogos(): Promise<Catalogos> {
       funcionarios: funcionarios.map((r) => r.nome),
     };
   } catch (err) {
-    console.error("[catalogos] indisponíveis, usando texto livre:", err);
+    registrarFalha("catalogos (usando texto livre)", err);
     return CATALOGOS_VAZIO;
   }
 }

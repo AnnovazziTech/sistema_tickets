@@ -8,7 +8,8 @@
     "start": "next start",
     "migrate": "node scripts/migrate.mjs",
     "seed": "node scripts/seed.mjs",
-    "test:consulta": "node --test tests/consulta-servico.test.mjs"
+    "test:consulta": "node --test tests/consulta-servico.test.mjs",
+    "test:acesso": "node --test tests/acesso-chamados.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

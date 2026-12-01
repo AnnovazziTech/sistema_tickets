@@ -1,4 +1,4 @@
-import { Pool, type QueryResultRow } from "pg";
+import { Pool, type PoolClient, type QueryResultRow } from "pg";
 
 // Pool único reaproveitado entre hot-reloads no desenvolvimento.
 declare global {
@@ -38,4 +38,28 @@ export async function query<T extends QueryResultRow = QueryResultRow>(
 ): Promise<T[]> {
   const res = await getPool().query<T>(text, params as unknown[]);
   return res.rows;
+}
+
+/**
+ * Executa `fn` numa transação (BEGIN/COMMIT, ROLLBACK em erro). Manter o escopo curto e
+ * nunca fazer chamada de rede (e-mail, API) aqui dentro.
+ */
+export async function transacao<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
+  const c = await getPool().connect();
+  let descartar = false;
+  try {
+    await c.query("BEGIN");
+    const r = await fn(c);
+    await c.query("COMMIT");
+    return r;
+  } catch (err) {
+    try {
+      await c.query("ROLLBACK");
+    } catch {
+      descartar = true; // conexão quebrada: não volta para o pool
+    }
+    throw err;
+  } finally {
+    c.release(descartar);
+  }
 }

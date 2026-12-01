@@ -1,6 +1,7 @@
 import nodemailer, { type Transporter } from "nodemailer";
 import { camposDeDados, type FormDef } from "./forms/tipos";
 import { formatarResposta } from "./forms/formatarResposta";
+import { registrarFalha } from "@/lib/falhas";
 
 const DESTINATARIOS_FALLBACK = "dp@grupofaj.com.br, rh@grupofaj.com.br";
 
@@ -95,7 +96,7 @@ export async function enviarNotificacaoTicket(
     await t.sendMail({ from, to, subject: assunto, text, html });
     return { enviado: true, destinatarios: to };
   } catch (err) {
-    console.error("[email] falha ao notificar:", err);
+    registrarFalha("email", err);
     return { enviado: false, destinatarios: to, erro: (err as Error).message };
   }
 }
