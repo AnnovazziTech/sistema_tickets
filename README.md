@@ -338,9 +338,16 @@ SMTP não estiver configurado ou falhar, o ticket é gravado mesmo assim (`email
 | `POST` | `/api/tickets/[id]/comentarios` | ADMIN/GESTOR | Adiciona comentário à timeline. |
 | `POST` | `/api/tickets/[id]/assumir` | ADMIN/GESTOR | Define o usuário atual como responsável. |
 | `GET/POST` | `/api/auth/[...nextauth]` | — | Handlers do NextAuth. |
+| `GET` | `/api/consulta/chamados/resumo` | chave de serviço | Totais e prazos do período, sem pessoa. |
+| `GET` | `/api/consulta/chamados/por-mes` | chave de serviço | Totais e prazos mês a mês, sem pessoa. |
+| `GET` | `/api/consulta/chamados/abertos` | chave de serviço | Chamados em aberto, sem pessoa, paginados. |
 
 \* "público" = sem login quando a auth está desativada; com auth ativa, a abertura fica sob a área
 autenticada do gestor.
+
+As rotas de `/api/consulta` são só para a chave de serviço só de leitura (Cérebro FAJ) e não
+aceitam sessão de pessoa. Detalhes, regra de sigilo e como ligar em
+[docs/chave-servico-leitura.md](docs/chave-servico-leitura.md).
 
 Respostas de erro padronizadas: `400` (corpo inválido), `403` (acesso restrito), `404`
 (não encontrado), `422` (validação, com `issues:[{path,message}]`), `503` (banco indisponível).
@@ -379,6 +386,7 @@ Copie `.env.example` para `.env.local` e preencha:
 | `AUTH_SECRET` | p/ ligar login | Ativa o RBAC (gere com `npx auth secret`). Sem ele, app roda aberto. |
 | `AUTH_DEV_LOGIN` / `AUTH_DEV_PASSWORD` | não | Login de desenvolvimento (escolhe papel). |
 | `AUTH_MICROSOFT_ENTRA_ID_ID` / `_SECRET` / `_ISSUER` | produção | SSO Microsoft Entra ID. |
+| `SERVICO_LEITURA_CHAVE` | não | Chave de serviço só de leitura (`tickets_sl_` + 29 caracteres ou mais). Vazia = desligada. Ver [docs/chave-servico-leitura.md](docs/chave-servico-leitura.md). |
 
 > **Segredos nunca são versionados:** `.env`, `.env.local` e `node_modules`/`.next` estão no
 > `.gitignore`.
@@ -415,6 +423,7 @@ gravação exige banco).
 | `npm run start` | Sobe o build de produção. |
 | `npm run migrate` | Aplica `db/migrations/*.sql` no `DATABASE_URL`. |
 | `npm run seed` | Semeia setores canônicos + formulário DHO (a partir de `src/lib/forms/seed/*.json`). |
+| `npm run test:consulta` | Teste da chave de serviço contra servidores e banco **locais** (ver `tests/consulta-servico.test.mjs`). |
 
 ---
 
